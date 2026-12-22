@@ -20,6 +20,10 @@ Cadence should feel calm, clear, supportive, and occasionally playful. It is a c
 - Keep animation gentle and purposeful.
 - Maintain strong contrast and support Dynamic Type and VoiceOver.
 
+## App icon
+
+The [approved app icon reference](assets/cadence-app-icon-reference.png) pairs three warm-white arcs of increasing size with a soft blue-to-teal gradient. Preserve the direction of the arcs, their spacing, and the quiet contrast in the production asset. The standard iOS icon uses an opaque, full-bleed square master so the platform can apply its own corner mask. Dark and tinted appearance variants require separate design approval rather than automatic reuse of the standard artwork.
+
 ## Tone and language
 
 - Be warm, brief, and encouraging.

@@ -8,4 +8,4 @@ Priorities: `P1` is required before dependent work; `P2` should accompany relate
 
 | ID | Title | Status | Priority | Engineering document | Last updated | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| — | No tracked maintenance | — | — | — | 2026-10-24 | Add the first maintenance item as E-001. |
+| E-001 | Install the Cadence app icon | Done | P2 | [E-001](E-001.md) | 2026-11-14 | Standard full-bleed icon installed; full quality gate and independent review passed. |
