@@ -103,6 +103,7 @@ struct AppCompositionTests {
       AppDependencies(
         planning: store,
         dailyTracking: store,
+        indulgenceCategories: store,
         history: store,
         applicationPreparing: preparer ?? store,
         date: storeDependencies.date,

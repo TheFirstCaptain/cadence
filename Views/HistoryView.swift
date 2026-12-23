@@ -490,6 +490,10 @@ final class HistoryModel: ObservableObject {
   }
 
   func loadInitial() async {
+    if selectedWeek != nil {
+      await refreshFromBoundaryEvent()
+      return
+    }
     let identity = currentIdentity()
     selectedWeek = identity.week
     selectedMonth = identity.month
@@ -673,13 +677,17 @@ struct DayHistoryView: View {
   @StateObject private var model: DayHistoryModel
   @AccessibilityFocusState private var undoIsFocused: Bool
 
+  private let categoryRevision: Int
+
   init(
     day: LocalDay,
     repository: any HistoryRepository,
     date: DateProvider,
     timeZone: CurrentTimeZoneProvider,
+    categoryRevision: Int = 0,
     onHistoryChanged: @escaping @MainActor () -> Void = {}
   ) {
+    self.categoryRevision = categoryRevision
     _model = StateObject(
       wrappedValue: DayHistoryModel(
         day: day,
@@ -711,7 +719,7 @@ struct DayHistoryView: View {
     }
     .navigationTitle(fullDate(model.day))
     .navigationBarTitleDisplayMode(.inline)
-    .task { await model.load() }
+    .task(id: categoryRevision) { await model.load() }
     .onDisappear { Task { await model.endUndoScope() } }
     .safeAreaInset(edge: .bottom) {
       if model.pendingUndo != nil {
@@ -889,6 +897,7 @@ struct HistoryView: View {
   private let timeZone: CurrentTimeZoneProvider
   private let planningRevision: Int
   private let historyRevision: Int
+  private let categoryRevision: Int
   private let onHistoryChanged: @MainActor () -> Void
 
   init(
@@ -898,6 +907,7 @@ struct HistoryView: View {
     refreshEvents: LocalCalendarRefreshEvents = .live,
     planningRevision: Int = 0,
     historyRevision: Int = 0,
+    categoryRevision: Int = 0,
     onHistoryChanged: @escaping @MainActor () -> Void = {}
   ) {
     _model = StateObject(
@@ -908,6 +918,7 @@ struct HistoryView: View {
     self.refreshEvents = refreshEvents
     self.planningRevision = planningRevision
     self.historyRevision = historyRevision
+    self.categoryRevision = categoryRevision
     self.onHistoryChanged = onHistoryChanged
   }
 
@@ -1194,6 +1205,7 @@ struct HistoryView: View {
             repository: repository,
             date: date,
             timeZone: timeZone,
+            categoryRevision: categoryRevision,
             onHistoryChanged: onHistoryChanged)
         } label: {
           VStack(spacing: 2) {

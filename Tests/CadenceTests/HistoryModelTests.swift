@@ -357,6 +357,25 @@ struct HistoryModelTests {
   }
 
   @Test
+  func tabReentryRefreshesTheSelectedPastMonth() async throws {
+    let currentMonth = MonthID(year: 2026, month: 10)!
+    let priorMonth = MonthID(year: 2026, month: 9)!
+    let repository = StubHistoryRepository()
+    let model = makeModel(repository: repository, day: monday)
+
+    await model.loadInitial()
+    await model.selectMode(.month)
+    await model.showPreviousMonth()
+    #expect(try readyMonth(model.state).month == priorMonth)
+
+    await model.loadInitial()
+    #expect(model.mode == .month)
+    #expect(try readyMonth(model.state).month == priorMonth)
+    #expect(await repository.requestedWeeks == [WeekID(monday: monday)!])
+    #expect(await repository.requestedMonths == [currentMonth, priorMonth, priorMonth])
+  }
+
+  @Test
   func monthFailureRetryAndRevisionRefreshPreserveSelection() async throws {
     let month = MonthID(year: 2026, month: 10)!
     let repository = StubHistoryRepository(monthFailuresRemaining: 1)

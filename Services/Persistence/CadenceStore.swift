@@ -28,7 +28,8 @@ nonisolated struct CadenceStoreDependencies: Sendable {
 
 @ModelActor
 actor CadenceStore:
-  ApplicationPreparing, PlanningRepository, DailyTrackingRepository, HistoryRepository
+  ApplicationPreparing, PlanningRepository, DailyTrackingRepository, HistoryRepository,
+  IndulgenceCategoryRepository
 {
   private var dependencies: CadenceStoreDependencies = .live
   private var pendingOccurrenceRestorations: [UUID: IndulgenceOccurrenceSnapshot] = [:]
@@ -272,15 +273,17 @@ actor CadenceStore:
       .filter { goalIDs.contains($0.plannedGoalID) && weekDayKeys.contains($0.localDayKey) }
       .map(checkoffSnapshot)
       .sorted { $0.instant < $1.instant }
+    let todayOccurrences = try occurrenceRecords()
+      .filter { $0.localDayKey == day.canonicalKey }
+      .map(occurrenceSnapshot)
+      .sorted { $0.instant < $1.instant }
+    let loggedCategoryIDs = Set(todayOccurrences.map(\.categoryID))
     let categories = try categoryRecords()
-      .filter(\.isActive)
+      .filter { $0.isActive || loggedCategoryIDs.contains($0.id) }
       .map(categorySnapshot)
       .sorted { $0.sortOrder < $1.sortOrder }
     let categoryIDs = Set(categories.map(\.id))
-    let todayOccurrences = try occurrenceRecords()
-      .filter { categoryIDs.contains($0.categoryID) && $0.localDayKey == day.canonicalKey }
-      .map(occurrenceSnapshot)
-      .sorted { $0.instant < $1.instant }
+    guard loggedCategoryIDs.isSubset(of: categoryIDs) else { throw RepositoryError.corruptedData }
     return MyDaySnapshot(
       day: day,
       week: week,
@@ -396,6 +399,56 @@ actor CadenceStore:
     let snapshot = try checkoffSnapshot(record)
     try transaction { modelContext.delete(record) }
     return snapshot
+  }
+
+  func customIndulgenceTypes() throws -> [IndulgenceCategorySnapshot] {
+    try categoryRecords()
+      .filter { $0.isActive && !isBuiltInCategory($0) }
+      .sorted { $0.sortOrder < $1.sortOrder }
+      .map(categorySnapshot)
+  }
+
+  func createIndulgenceType(name: String) throws -> IndulgenceCategorySnapshot {
+    try transaction {
+      let categories = try categoryRecords()
+      let name = try validatedCategoryName(name, among: categories)
+      let (sortOrder, overflow) = (categories.map(\.sortOrder).max() ?? -1).addingReportingOverflow(
+        1)
+      guard !overflow else { throw RepositoryError.corruptedData }
+      let now = dependencies.date.now()
+      let category = IndulgenceCategoryRecord(
+        id: try nextUniqueID(),
+        name: name.display,
+        normalizedName: name.normalized,
+        symbolName: "circle",
+        sortOrder: sortOrder,
+        isBuiltIn: false,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now
+      )
+      modelContext.insert(category)
+      return categorySnapshot(category)
+    }
+  }
+
+  func renameIndulgenceType(id: UUID, name: String) throws -> IndulgenceCategorySnapshot {
+    try transaction {
+      let category = try requireEditableCategory(id)
+      let name = try validatedCategoryName(name, among: categoryRecords(), excluding: id)
+      category.name = name.display
+      category.normalizedName = name.normalized
+      category.updatedAt = dependencies.date.now()
+      return categorySnapshot(category)
+    }
+  }
+
+  func archiveIndulgenceType(id: UUID) throws {
+    try transaction {
+      let category = try requireEditableCategory(id)
+      category.isActive = false
+      category.updatedAt = dependencies.date.now()
+    }
   }
 
   func recordIndulgence(categoryID: UUID) throws -> IndulgenceOccurrenceSnapshot {
@@ -872,6 +925,36 @@ actor CadenceStore:
       throw RepositoryError.categoryNotFound
     }
     return category
+  }
+
+  private func isBuiltInCategory(_ category: IndulgenceCategoryRecord) -> Bool {
+    category.isBuiltIn || BuiltInIndulgenceCategories.all.contains { $0.id == category.id }
+  }
+
+  private func requireEditableCategory(_ id: UUID) throws -> IndulgenceCategoryRecord {
+    let category = try requireCategory(id)
+    guard category.isActive, !isBuiltInCategory(category) else {
+      throw RepositoryError.immutableCategory
+    }
+    return category
+  }
+
+  private func validatedCategoryName(
+    _ rawName: String, among categories: [IndulgenceCategoryRecord], excluding id: UUID? = nil
+  ) throws -> (display: String, normalized: String) {
+    let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard IndulgenceCategorySnapshot.hasVisibleName(name) else {
+      throw RepositoryError.blankCategoryName
+    }
+    guard name.count <= IndulgenceCategorySnapshot.maximumNameLength else {
+      throw RepositoryError.categoryNameTooLong
+    }
+    let normalized = name.folding(
+      options: [.caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    guard !categories.contains(where: { $0.id != id && $0.normalizedName == normalized }) else {
+      throw RepositoryError.duplicateCategoryName
+    }
+    return (name, normalized)
   }
 
   private func nextUniqueID(excluding reserved: Set<UUID> = []) throws -> UUID {

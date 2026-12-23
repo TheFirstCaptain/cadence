@@ -3,6 +3,7 @@ import Foundation
 nonisolated struct AppDependencies: Sendable {
   let planning: any PlanningRepository
   let dailyTracking: any DailyTrackingRepository
+  let indulgenceCategories: any IndulgenceCategoryRepository
   let history: any HistoryRepository
   let applicationPreparing: any ApplicationPreparing
   let date: DateProvider
@@ -25,6 +26,7 @@ nonisolated struct AppDependencies: Sendable {
     return AppDependencies(
       planning: store,
       dailyTracking: store,
+      indulgenceCategories: store,
       history: store,
       applicationPreparing: store,
       date: date,

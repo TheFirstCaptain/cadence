@@ -52,7 +52,7 @@
 ### 3. iIndulged expansion
 
 - Validate the initial five-category quick-log flow.
-- Add custom indulgence types when separately approved.
+- F-006 is approved and in progress. It adds custom type creation, renaming throughout History, and archive.
 - Allow recent entries to be reviewed and corrected.
 
 ### 4. History

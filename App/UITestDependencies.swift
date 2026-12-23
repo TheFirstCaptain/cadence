@@ -9,6 +9,7 @@ nonisolated enum UITestMyDayMode: Equatable, Sendable {
   case myGoalsReadFailure
   case myGoalsMutationFailure
   case manyGoals
+  case manyIndulgenceTypes
   case myGoalsReorderFailure
   case myGoalsRemovalFailure
   case historyReadFailure
@@ -40,6 +41,7 @@ extension AppDependencies {
       case .readFailure: FailingMyDayRepository(base: store, failsReads: true)
       case .mutationFailure: FailingMyDayRepository(base: store, failsReads: false)
       case .empty, .populated, .myGoalsReadFailure, .myGoalsMutationFailure, .manyGoals,
+        .manyIndulgenceTypes,
         .myGoalsReorderFailure, .myGoalsRemovalFailure, .historyReadFailure,
         .historyDayReadFailure, .historyCorrections:
         store
@@ -64,6 +66,7 @@ extension AppDependencies {
     return AppDependencies(
       planning: planning,
       dailyTracking: dailyTracking,
+      indulgenceCategories: store,
       history: history,
       applicationPreparing: preparer,
       date: date,
@@ -154,6 +157,14 @@ private actor UITestMyDayPreparer: ApplicationPreparing {
 
   func prepare() async throws {
     try await store.prepare()
+    if mode == .manyIndulgenceTypes {
+      if try await store.customIndulgenceTypes().isEmpty {
+        for index in 1...30 {
+          _ = try await store.createIndulgenceType(name: "Sample Type \(index)")
+        }
+      }
+      return
+    }
     guard
       [
         UITestMyDayMode.populated, .mutationFailure, .manyGoals, .myGoalsReorderFailure,

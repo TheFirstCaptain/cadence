@@ -46,6 +46,7 @@ V1 uses exactly these three primary tabs. Settings may be added later only when 
 - Daily checkoff: one tap.
 - Common indulgence occurrence: one tap on the category's plus control.
 - Accidental occurrence correction: one tap on the category's minus control.
+- My Day groups custom type creation, renaming, and archive in the Manage Types sheet. Archive confirmation tells users that History is retained. If today has entries for that type, mark the remaining correction row Archived and offer its minus control.
 - Use quiet selection or light haptics for checkoffs and counters, immediate visual state changes, and concise VoiceOver announcements.
 - Do not use routine sounds, banners, confetti, or confirmation dialogs for reversible everyday actions.
 - Respect Reduce Motion by removing nonessential count and checkmark animation.

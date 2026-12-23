@@ -39,9 +39,9 @@ Cadence is a lightweight personal wellness app that helps people find a sustaina
 
 - Let the user quickly log something they chose to enjoy from My Day. The feature treats occasional indulgence as normal and makes frequency visible without judging any single choice.
 - Begin with Junk Food, Unhealthy Snacks, Candy, Alcohol, and Desserts.
-- Show each category as an icon, type, minus control, today's count, and plus control.
+- Show each active type with an icon, name, minus control, today’s count, and plus control. An archived type with occurrences today has a minus control for corrections.
 - Treat one plus tap as one timestamped occurrence; minus removes the most recent occurrence for that category today.
-- Allow additional user-defined types in a later feature.
+- Manage custom types from My Day. Adding a type makes it available for quick logging. Renaming updates its label throughout History. Archiving stops new logging and keeps existing entries, including the option to correct today’s count from My Day.
 - Keep logging fast, neutral, and free of guilt-inducing language.
 
 ### History

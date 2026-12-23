@@ -14,6 +14,8 @@ Product dates use Gregorian civil dates in the recording time zone with fixed Mo
 
 Weekly plans own week-specific Goal snapshots linked by a stable lineage ID. Carry-forward copies the Goal configuration into the next week. Active-week rename or frequency changes apply consistently to the entire active week, including its earlier days; prior-week snapshots never change. Removal ends a Goal's active interval instead of physically deleting historical context.
 
+Custom iIndulged types use stable category IDs. Week, Month, and Day History resolve every occurrence to the current category name. Archive preserves the category and its occurrences under that ID. Names remain reserved across retained categories to keep History labels distinct.
+
 Schema V1 contains weekly plans, planned Goals, Goal checkoffs, indulgence categories, and indulgence occurrences. It uses app-generated UUIDs, optional relationships and explicit inverses where needed, nullifying rather than deny deletion rules, stable enum raw strings, safe defaults or optional fields, and a declared migration plan. Five built-in categories use fixed UUIDs and idempotent seeding.
 
 The repository quality command is `Scripts/quality.sh`. It fails fast and performs:

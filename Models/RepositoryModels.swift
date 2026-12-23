@@ -49,13 +49,25 @@ nonisolated struct GoalCheckoffSnapshot: Hashable, Sendable {
   let updatedAt: Date
 }
 
-nonisolated struct IndulgenceCategorySnapshot: Hashable, Sendable {
+nonisolated struct IndulgenceCategorySnapshot: Hashable, Sendable, Identifiable {
+  static let maximumNameLength = 60
+
   let id: UUID
   let name: String
   let symbolName: String
   let sortOrder: Int
   let isBuiltIn: Bool
   let isActive: Bool
+
+  static func hasVisibleName(_ name: String) -> Bool {
+    name.unicodeScalars.contains { scalar in
+      let properties = scalar.properties
+      // Braille Pattern Blank renders as a space but is classified as a symbol.
+      return scalar != "\u{2800}" && !properties.isWhitespace
+        && !properties.isDefaultIgnorableCodePoint
+        && properties.generalCategory != .control && properties.generalCategory != .format
+    }
+  }
 }
 
 nonisolated struct IndulgenceOccurrenceSnapshot: Hashable, Sendable {
@@ -139,6 +151,10 @@ nonisolated enum RepositoryError: Error, Equatable, Sendable {
   case planNotFound
   case goalNotFound
   case categoryNotFound
+  case immutableCategory
+  case blankCategoryName
+  case categoryNameTooLong
+  case duplicateCategoryName
   case blankGoalName
   case goalNameTooLong
   case duplicateGoalName

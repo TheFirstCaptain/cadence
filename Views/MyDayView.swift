@@ -16,6 +16,7 @@ nonisolated struct MyDayIndulgenceRow: Hashable, Sendable, Identifiable {
   let id: UUID
   let name: String
   let symbolName: String
+  let isActive: Bool
   let count: Int
 }
 
@@ -70,6 +71,7 @@ nonisolated struct MyDayPresentation: Hashable, Sendable {
         id: category.id,
         name: category.name,
         symbolName: category.symbolName,
+        isActive: category.isActive,
         count: occurrenceCounts[category.id, default: 0])
     }
   }
@@ -101,13 +103,16 @@ nonisolated struct MyDayPresentation: Hashable, Sendable {
       week: week,
       today: today,
       thisWeek: thisWeek,
-      indulgences: indulgences.map { row in
+      indulgences: indulgences.compactMap { row in
         guard row.id == id else { return row }
+        let count = max(0, row.count + delta)
+        guard row.isActive || count > 0 else { return nil }
         return MyDayIndulgenceRow(
           id: row.id,
           name: row.name,
           symbolName: row.symbolName,
-          count: max(0, row.count + delta))
+          isActive: row.isActive,
+          count: count)
       })
   }
 }
@@ -226,6 +231,7 @@ final class MyDayModel: ObservableObject {
   }
 
   func addIndulgence(_ row: MyDayIndulgenceRow) async {
+    guard row.isActive else { return }
     await mutateIndulgence(row, delta: 1)
   }
 
@@ -263,11 +269,7 @@ final class MyDayModel: ObservableObject {
       }
       if mutationGeneration == generation {
         successfulMutationCount += 1
-        if case .ready(let updated) = state,
-          let updatedRow = updated.indulgences.first(where: { $0.id == row.id })
-        {
-          accessibilityAnnouncement = "\(updatedRow.name), \(updatedRow.count) today"
-        }
+        accessibilityAnnouncement = "\(row.name), \(max(0, row.count + delta)) today"
       }
     } catch {
       mutationFailed = true
@@ -317,6 +319,10 @@ final class MyDayModel: ObservableObject {
 struct MyDayView: View {
   @Environment(\.scenePhase) private var scenePhase
   @StateObject private var model: MyDayModel
+  @State private var showsIndulgenceTypes = false
+
+  private let categories: any IndulgenceCategoryRepository
+  private let onCategoriesChanged: @MainActor () -> Void
 
   private let onOpenGoals: () -> Void
   private let refreshEvents: LocalCalendarRefreshEvents
@@ -324,14 +330,18 @@ struct MyDayView: View {
 
   init(
     repository: any DailyTrackingRepository,
+    categories: any IndulgenceCategoryRepository,
     date: DateProvider,
     timeZone: CurrentTimeZoneProvider,
     refreshEvents: LocalCalendarRefreshEvents = .live,
     planningRevision: Int = 0,
+    onCategoriesChanged: @escaping @MainActor () -> Void,
     onOpenGoals: @escaping () -> Void
   ) {
     _model = StateObject(
       wrappedValue: MyDayModel(repository: repository, date: date, timeZone: timeZone))
+    self.categories = categories
+    self.onCategoriesChanged = onCategoriesChanged
     self.refreshEvents = refreshEvents
     self.planningRevision = planningRevision
     self.onOpenGoals = onOpenGoals
@@ -348,6 +358,12 @@ struct MyDayView: View {
       }
       .navigationTitle("My Day")
       .accessibilityIdentifier("my-day-screen")
+    }
+    .sheet(isPresented: $showsIndulgenceTypes) {
+      IndulgenceTypesView(repository: categories) {
+        onCategoriesChanged()
+        await model.refreshFromForeground()
+      }
     }
     .task {
       await model.loadInitial()
@@ -433,8 +449,15 @@ struct MyDayView: View {
             Image(systemName: row.symbolName)
               .frame(width: 24)
               .accessibilityHidden(true)
-            Text(row.name)
-              .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading) {
+              Text(row.name)
+              if !row.isActive {
+                Text("Archived")
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+              }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             Button {
               Task { await model.removeIndulgence(row) }
             } label: {
@@ -448,13 +471,15 @@ struct MyDayView: View {
               .monospacedDigit()
               .frame(minWidth: 28)
               .accessibilityLabel("\(row.count) today")
-            Button {
-              Task { await model.addIndulgence(row) }
-            } label: {
-              Image(systemName: "plus.circle")
+            if row.isActive {
+              Button {
+                Task { await model.addIndulgence(row) }
+              } label: {
+                Image(systemName: "plus.circle")
+              }
+              .accessibilityLabel("Add \(row.name) occurrence")
+              .disabled(model.mutatingGoalID != nil || model.mutatingIndulgenceID != nil)
             }
-            .accessibilityLabel("Add \(row.name) occurrence")
-            .disabled(model.mutatingGoalID != nil || model.mutatingIndulgenceID != nil)
           }
           .accessibilityIdentifier("indulgence-row-\(row.id.uuidString)")
         }
@@ -464,6 +489,8 @@ struct MyDayView: View {
         Text("Counts are unavailable right now.")
           .foregroundStyle(.secondary)
       }
+      Button("Manage Types") { showsIndulgenceTypes = true }
+        .disabled(model.mutatingGoalID != nil || model.mutatingIndulgenceID != nil)
     }
     .accessibilityIdentifier("iindulged-section")
   }

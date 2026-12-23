@@ -29,7 +29,7 @@ My Day is delivered as three focused slices: F-003A establishes repository-backe
 - Support Daily, Weekly, and 2–6-times-per-week Custom frequencies.
 - Carry Goals forward and support flexible midweek changes without losing History.
 - Add focused Goal creation/editing and manual ordering.
-- Create and manage custom indulgence types.
+- Create, rename, and archive custom indulgence types from My Day in F-006.
 - Review, correct, or remove recent entries.
 
 My Goals is delivered as three focused slices: F-004A establishes weekly plan selection, Sunday Planning, carry-forward, and screen states; F-004B adds focused Goal creation and editing; F-004C adds ordering, manageable-list guidance, and history-preserving removal.

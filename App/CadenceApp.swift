@@ -16,6 +16,9 @@ struct CadenceApp: App {
     if arguments.contains("--ui-test-my-day-mutation-failure") {
       return { try AppDependencies.uiTest(.mutationFailure) }
     }
+    if arguments.contains("--ui-test-many-indulgence-types") {
+      return { try AppDependencies.uiTest(.manyIndulgenceTypes) }
+    }
     if arguments.contains("--ui-test-my-day-empty") {
       return { try AppDependencies.uiTest(.empty) }
     }

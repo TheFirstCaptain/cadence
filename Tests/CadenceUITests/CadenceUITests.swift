@@ -39,6 +39,110 @@ final class CadenceUITests: XCTestCase {
   }
 
   @MainActor
+  func testCustomTypeCanBeLoggedRenamedAndArchived() throws {
+    let app = launchApplication(arguments: ["--ui-test-my-day-empty"])
+    waitForReadyState(in: app)
+    let manage = app.buttons["Manage Types"]
+    let done = app.buttons["Done"]
+    XCTAssertTrue(manage.waitForExistence(timeout: 5))
+    manage.tap()
+    let name = app.textFields["indulgence-type-name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 5))
+    name.tap()
+    name.typeText("Coffee")
+    app.buttons["Add Type"].tap()
+    let coffee = app.buttons["Coffee"]
+    XCTAssertTrue(coffee.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    XCTAssertTrue(done.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    done.tap()
+
+    let add = app.buttons["Add Coffee occurrence"]
+    XCTAssertTrue(add.waitForExistence(timeout: 5))
+    add.tap()
+    let remove = app.buttons["Remove Coffee occurrence"]
+    XCTAssertTrue(remove.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+
+    let history = primaryDestination("History", in: app)
+    let myDay = primaryDestination("My Day", in: app)
+    history.tap()
+    let today = element("history-day-2026-10-28", in: app)
+    XCTAssertTrue(today.waitForExistence(timeout: 5))
+    today.tap()
+    XCTAssertTrue(
+      historyLabel(beginningWith: "Coffee, recorded at", in: app).waitForExistence(timeout: 5))
+    myDay.tap()
+
+    manage.tap()
+    XCTAssertTrue(coffee.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    coffee.tap()
+    name.tap()
+    name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "Mocha")
+    app.buttons["Save Name"].tap()
+    let mocha = app.buttons["Mocha"]
+    XCTAssertTrue(mocha.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    XCTAssertTrue(done.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    done.tap()
+
+    history.tap()
+    XCTAssertTrue(
+      historyLabel(beginningWith: "Mocha, recorded at", in: app).waitForExistence(timeout: 5))
+    navigateBack(in: app)
+    XCTAssertTrue(
+      historyLabel(beginningWith: "Mocha, 1 occurrence", in: app).waitForExistence(timeout: 5))
+    app.buttons["Month"].tap()
+    XCTAssertTrue(element("history-month-range", in: app).waitForExistence(timeout: 5))
+    myDay.tap()
+
+    manage.tap()
+    XCTAssertTrue(mocha.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    mocha.tap()
+    app.buttons["Archive Type"].tap()
+    app.buttons["Archive"].tap()
+    XCTAssertTrue(done.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    done.tap()
+
+    let correctToday = app.buttons["Remove Mocha occurrence"]
+    XCTAssertTrue(correctToday.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.buttons["Add Mocha occurrence"].exists)
+    history.tap()
+    XCTAssertTrue(element("history-month-range", in: app).waitForExistence(timeout: 5))
+    XCTAssertTrue(
+      historyLabel(beginningWith: "Mocha, archived", in: app).waitForExistence(timeout: 5))
+  }
+
+  @MainActor
+  func testCustomTypeSelectionRevealsAndFocusesScrolledEditor() {
+    let app = launchApplication(arguments: ["--ui-test-many-indulgence-types"])
+    waitForReadyState(in: app)
+    app.buttons["Manage Types"].tap()
+    let name = app.textFields["indulgence-type-name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 5))
+
+    let lastType = app.buttons["Sample Type 30"]
+    for _ in 0..<10 where !lastType.isHittable {
+      app.swipeUp()
+    }
+    XCTAssertTrue(lastType.isHittable)
+    XCTAssertFalse(name.isHittable)
+    lastType.tap()
+
+    XCTAssertTrue(name.wait(for: \.isHittable, toEqual: true, timeout: 5))
+    XCTAssertEqual(name.value as? String, "Sample Type 30")
+    app.typeText("X")
+    XCTAssertTrue((name.value as? String)?.contains("X") == true)
+    app.buttons["Save Name"].tap()
+    XCTAssertTrue(app.buttons["Done"].wait(for: \.isEnabled, toEqual: true, timeout: 5))
+    XCTAssertTrue(app.buttons["Add Type"].exists)
+  }
+
+  @MainActor
+  private func historyLabel(beginningWith prefix: String, in app: XCUIApplication) -> XCUIElement {
+    app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH %@", prefix))
+      .firstMatch
+  }
+
+  @MainActor
   func testEmptyHistoryShowsCurrentWeekAndZeroCountCategories() throws {
     let app = launchApplication(arguments: ["--ui-test-my-day-empty"])
     waitForReadyState(in: app)

@@ -26,6 +26,13 @@ nonisolated protocol DailyTrackingRepository: Sendable {
     -> IndulgenceOccurrenceSnapshot?
 }
 
+nonisolated protocol IndulgenceCategoryRepository: Sendable {
+  func customIndulgenceTypes() async throws -> [IndulgenceCategorySnapshot]
+  func createIndulgenceType(name: String) async throws -> IndulgenceCategorySnapshot
+  func renameIndulgenceType(id: UUID, name: String) async throws -> IndulgenceCategorySnapshot
+  func archiveIndulgenceType(id: UUID) async throws
+}
+
 nonisolated protocol HistoryRepository: Sendable {
   func weekSnapshot(for week: WeekID) async throws -> WeekActivitySnapshot
   func monthSnapshot(for month: MonthID) async throws -> MonthActivitySnapshot

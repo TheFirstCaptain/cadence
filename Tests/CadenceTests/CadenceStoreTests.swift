@@ -29,6 +29,141 @@ struct CadenceStoreTests {
   }
 
   @Test
+  func customTypeRenameAndArchivePreserveHistoryAndTodayCorrection() async throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appending(path: "cadence-custom-types-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appending(path: "Cadence.store")
+    let builtInID = BuiltInIndulgenceCategories.all[2].id
+    let builtInEntry: IndulgenceOccurrenceSnapshot
+    do {
+      let container = try CadenceModelContainerFactory.makeProductionContainer(url: url)
+      let store = CadenceStore(modelContainer: container, dependencies: dependencies())
+      try await store.prepare()
+      builtInEntry = try await store.recordIndulgence(categoryID: builtInID)
+    }
+    let today = LocalDay(year: 2026, month: 10, day: 28)!
+    let type: IndulgenceCategorySnapshot
+    let entry: IndulgenceOccurrenceSnapshot
+    do {
+      let container = try CadenceModelContainerFactory.makeProductionContainer(url: url)
+      let store = CadenceStore(modelContainer: container, dependencies: dependencies())
+      try await store.prepare()
+      type = try await store.createIndulgenceType(name: "  Late snacks  ")
+      #expect(type.name == "Late snacks")
+      #expect(type.sortOrder == 5)
+      entry = try await store.recordIndulgence(categoryID: type.id)
+      let renamed = try await store.renameIndulgenceType(id: type.id, name: "Evening snacks")
+      #expect(renamed.id == type.id)
+      try await store.archiveIndulgenceType(id: type.id)
+    }
+
+    let tomorrow = try #require(today.addingDays(1))
+    let clock = Mutex(now)
+    let container = try CadenceModelContainerFactory.makeProductionContainer(url: url)
+    let reopened = CadenceStore(
+      modelContainer: container,
+      dependencies: CadenceStoreDependencies(
+        date: DateProvider { clock.withLock { $0 } },
+        timeZone: CurrentTimeZoneProvider { self.newYork },
+        uuid: .live))
+    try await reopened.prepare()
+    #expect(try await reopened.customIndulgenceTypes().isEmpty)
+    let day = try await reopened.dayHistory(for: today)
+    let weekHistory = try await reopened.weekSnapshot(for: week)
+    let month = try #require(MonthID(year: 2026, month: 10))
+    let monthHistory = try await reopened.monthSnapshot(for: month)
+    for categories in [day.categories, weekHistory.categories, monthHistory.categories] {
+      let archived = try #require(categories.first { $0.id == type.id })
+      #expect(archived.name == "Evening snacks")
+      #expect(!archived.isActive)
+    }
+    for occurrences in [day.occurrences, weekHistory.occurrences, monthHistory.occurrences] {
+      #expect(Set(occurrences) == [entry, builtInEntry])
+    }
+
+    let myDay = try await reopened.myDaySnapshot(for: today)
+    #expect(myDay.categories.contains { $0.id == type.id && !$0.isActive })
+    await expectError(.categoryNotFound) {
+      try await reopened.recordIndulgence(categoryID: type.id)
+    }
+    await expectError(.duplicateCategoryName) {
+      try await reopened.createIndulgenceType(name: " evening SNACKS ")
+    }
+    let nextMorning = now.addingTimeInterval(24 * 60 * 60)
+    clock.withLock { $0 = nextMorning }
+    let nextDay = try await reopened.myDaySnapshot(for: tomorrow)
+    #expect(!nextDay.categories.contains { $0.id == type.id })
+    let deletion = try await reopened.removeHistoricalOccurrence(id: entry.id, on: today)
+    let restored = try await reopened.restoreHistoricalOccurrence(deletion.undoToken)
+    #expect(restored.occurrences.contains(entry))
+    clock.withLock { $0 = nextMorning.addingTimeInterval(-24 * 60 * 60) }
+    #expect(try await reopened.removeLatestIndulgence(categoryID: type.id, on: today) == entry)
+    let corrected = try await reopened.myDaySnapshot(for: today)
+    #expect(!corrected.categories.contains { $0.id == type.id })
+  }
+
+  @Test
+  func concurrentCustomTypeCreationReservesTheNameOnce() async throws {
+    let store = try makeStore()
+    try await store.prepare()
+
+    async let first = try? store.createIndulgenceType(name: "Coffee")
+    async let second = try? store.createIndulgenceType(name: " COFFEE ")
+    let results = await [first, second].compactMap { $0 }
+    #expect(results.count == 1)
+    #expect(try await store.customIndulgenceTypes() == results)
+  }
+
+  @Test
+  func customTypeValidationAndFailedWritesLeaveCategoriesIntact() async throws {
+    let fails = Mutex(false)
+    let store = try makeStore(beforeSave: {
+      if fails.withLock({ $0 }) { throw InjectedFailure() }
+    })
+    try await store.prepare()
+    let builtIn = BuiltInIndulgenceCategories.all[0]
+    await expectError(.blankCategoryName) {
+      try await store.createIndulgenceType(name: "  ")
+    }
+    await expectError(.categoryNameTooLong) {
+      try await store.createIndulgenceType(name: String(repeating: "x", count: 61))
+    }
+    await expectError(.duplicateCategoryName) {
+      try await store.createIndulgenceType(name: " junk FOOD ")
+    }
+    await expectError(.immutableCategory) {
+      try await store.renameIndulgenceType(id: builtIn.id, name: "Changed")
+    }
+    await expectError(.immutableCategory) {
+      try await store.archiveIndulgenceType(id: builtIn.id)
+    }
+    let visibleName = "Snacks 👩‍🍳"
+    let type = try await store.createIndulgenceType(name: visibleName)
+    #expect(type.name == visibleName)
+    for invisibleName in [" \u{200D}\u{2060} ", "\u{2800}"] {
+      await expectError(.blankCategoryName) {
+        try await store.createIndulgenceType(name: invisibleName)
+      }
+      await expectError(.blankCategoryName) {
+        try await store.renameIndulgenceType(id: type.id, name: invisibleName)
+      }
+    }
+    fails.withLock { $0 = true }
+    await expectError(.persistenceFailure) {
+      try await store.createIndulgenceType(name: "Uncommitted")
+    }
+    await expectError(.persistenceFailure) {
+      try await store.renameIndulgenceType(id: type.id, name: "Uncommitted")
+    }
+    await expectError(.persistenceFailure) {
+      try await store.archiveIndulgenceType(id: type.id)
+    }
+    #expect(try await store.customIndulgenceTypes() == [type])
+  }
+
+  @Test
   func historicalCorrectionsUsePlanNoonAndRestoreExactOccurrence() async throws {
     let clock = Mutex(now)
     let container = try CadenceModelContainerFactory.makeInMemoryContainer()

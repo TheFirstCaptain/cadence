@@ -8,7 +8,7 @@ These are product-level scenarios. Feature records should add narrower validatio
 2. My Day presents Goals before iIndulged.
 3. Given a Goal scheduled for today, when the user taps it, then it becomes complete and remains visible.
 4. Given a completed Goal, when the user taps it again, then its checkoff is removed.
-5. Each iIndulged category displays an icon, type, minus control, today's count, and plus control.
+5. Each active iIndulged type displays an icon, name, minus control, today’s count, and plus control. An archived type with occurrences today has a minus control for corrections.
 6. When the user taps plus, then today's count increases by one and a date-and-time occurrence is stored.
 7. When the user taps minus, then the most recent occurrence for that category today is removed and the count decreases by one.
 8. An iIndulged count cannot fall below zero.
@@ -48,6 +48,9 @@ These are product-level scenarios. Feature records should add narrower validatio
 2. One plus tap represents one occurrence rather than a serving or precise quantity.
 3. Given an incorrect occurrence, when the user removes it, then retained history reflects the correction.
 4. All indulgence copy remains descriptive and nonjudgmental.
+5. My Day’s Manage Types sheet creates custom types using trimmed names of 1–60 characters. Names must include visible content. A name already used by a built-in, custom, or archived type is unavailable regardless of case. Selecting a type brings its editor into view and focuses the name field.
+6. Renaming a custom type updates its label in My Day and all History periods while preserving its occurrence timestamps, dates, and counts. Built-in names stay fixed.
+7. Confirming archive stops new logging and preserves existing History. My Day offers a minus control for an archived type with occurrences today and removes the row when the count reaches zero or the day changes. Built-in types cannot be archived.
 
 ## History
 
